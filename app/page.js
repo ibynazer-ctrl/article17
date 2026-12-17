@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const MIN = 500;
 const MAX = 100_000;
@@ -40,6 +40,22 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const heroRef = useRef(null);
+
+  // Paper tilts toward the mouse (CSS variables, so React doesn't re-render).
+  function tilt(e) {
+    const el = heroRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty("--rx", `${(x * 14).toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${(-y * 10).toFixed(2)}deg`);
+  }
+  function untilt() {
+    heroRef.current?.style.setProperty("--rx", "0deg");
+    heroRef.current?.style.setProperty("--ry", "0deg");
+  }
 
   const len = text.trim().length;
   const tooShort = len > 0 && len < MIN;
@@ -77,22 +93,26 @@ export default function Home() {
   return (
     <main>
       {/* HERO */}
-      <section className="hero" id="top">
-        <div className="doc" aria-hidden="true">
-          <span className="h" style={{ width: "55%" }} />
-          <span style={{ width: "100%" }} />
-          <span style={{ width: "92%" }} />
-          <span className="r" style={{ width: "78%" }} />
-          <span style={{ width: "96%" }} />
-          <span style={{ width: "70%" }} />
-          <span className="r" style={{ width: "100%" }} />
-          <span className="r" style={{ width: "64%" }} />
-          <span style={{ width: "88%" }} />
-          <span style={{ width: "94%" }} />
-          <span className="a" style={{ width: "82%" }} />
-          <span style={{ width: "60%" }} />
-          <span style={{ width: "98%" }} />
-          <span className="r" style={{ width: "48%" }} />
+      <section className="hero" id="top" ref={heroRef} onMouseMove={tilt} onMouseLeave={untilt}>
+        <div className="doc-scroll" aria-hidden="true">
+          <div className="doc-tilt">
+            <div className="doc">
+              <span className="h" style={{ width: "55%", "--i": 0 }} />
+              <span style={{ width: "100%", "--i": 1 }} />
+              <span style={{ width: "92%", "--i": 2 }} />
+              <span className="r" style={{ width: "78%", "--i": 3 }} />
+              <span style={{ width: "96%", "--i": 4 }} />
+              <span style={{ width: "70%", "--i": 5 }} />
+              <span className="r" style={{ width: "100%", "--i": 6 }} />
+              <span className="r" style={{ width: "64%", "--i": 7 }} />
+              <span style={{ width: "88%", "--i": 8 }} />
+              <span style={{ width: "94%", "--i": 9 }} />
+              <span className="a" style={{ width: "82%", "--i": 10 }} />
+              <span style={{ width: "60%", "--i": 11 }} />
+              <span style={{ width: "98%", "--i": 12 }} />
+              <span className="r" style={{ width: "48%", "--i": 13 }} />
+            </div>
+          </div>
         </div>
         <div className="shade" aria-hidden="true" />
 
