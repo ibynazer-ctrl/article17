@@ -113,8 +113,9 @@ test("one long analysis keeps the entire policy, including the last appendix", a
   let calls = 0;
   const r = await analyzePolicy(validate(full), {
     apiKey: "k",
-    fetchImpl: async (_, opts) => {
+    fetchImpl: async (url, opts) => {
       calls++;
+      assert.match(url, /gemini-flash-lite-latest/);
       assert.equal(JSON.parse(opts.body).contents[0].parts[0].text, full);
       return reply(GOOD);
     },
@@ -123,12 +124,12 @@ test("one long analysis keeps the entire policy, including the last appendix", a
   assert.equal(r.summary, GOOD.summary);
 });
 
-test("a slow long policy can fall back after the old one-minute deadline", async () => {
+test("a long policy starts on Flash-Lite and keeps enough time for Flash to read it again", async () => {
   const full = POLICY.repeat(180);
   const timing = analysisTiming(full.length);
   assert.equal(analysisTiming(LONG_POLICY_CHARS - 1).deadlineMs, 52_000);
   assert.equal(analysisTiming(LONG_POLICY_CHARS).deadlineMs, timing.deadlineMs);
-  assert.ok(timing.primaryTimeoutMs > 60_000);
+  assert.ok(timing.backupReserveMs > 60_000);
   assert.ok(timing.deadlineMs < 180_000);
   assert.ok(timing.deadlineMs - timing.primaryTimeoutMs >= timing.backupReserveMs);
   let elapsed = 0;
@@ -140,14 +141,15 @@ test("a slow long policy can fall back after the old one-minute deadline", async
     fetchImpl: async (url, opts) => {
       calls.push(url);
       assert.equal(JSON.parse(opts.body).contents[0].parts[0].text, full);
-      if (url.includes("lite")) return reply(GOOD);
+      if (!url.includes("lite")) return reply(GOOD);
       elapsed += timing.primaryTimeoutMs;
       return reply({}, 503);
     },
   });
   assert.equal(result.summary, GOOD.summary);
   assert.equal(calls.length, 2);
-  assert.match(calls[1], /lite/);
+  assert.match(calls[0], /gemini-flash-lite-latest/);
+  assert.match(calls[1], /gemini-flash-latest/);
 });
 
 test("a truncated report is never presented as a completed analysis", async () => {
