@@ -9,7 +9,7 @@ import "./globals.css";
 export const metadata = {
   title: "Article 17: privacy policies in plain English",
   description:
-    "Paste any privacy policy. Article 17 tells you what it collects, who it shares with, your rights, and the clauses worth worrying about.",
+    "Analyze a privacy policy from a URL, PDF or pasted text. See what’s collected, who gets it, your rights and potential red flags.",
   openGraph: {
     title: "Article 17",
     description: "What did you really agree to? Privacy policies in plain English.",

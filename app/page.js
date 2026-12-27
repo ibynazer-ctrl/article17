@@ -1,9 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-
-const MIN = 500;
-const MAX = 100_000;
+import { useEffect, useRef, useState } from "react";
+import Analyzer from "./Analyzer.js";
 
 // The real Duolingo result from the original analyzer, shown before anyone runs one.
 const SAMPLE = [
@@ -36,9 +34,8 @@ function FlagCard({ f, quote = true }) {
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [mode, setMode] = useState("url");
+  const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
   const heroRef = useRef(null);
 
@@ -57,37 +54,21 @@ export default function Home() {
     heroRef.current?.style.setProperty("--ry", "0deg");
   }
 
-  const len = text.trim().length;
-  const tooShort = len > 0 && len < MIN;
-
-  async function analyze() {
-    setError("");
-    setResult(null);
-    if (len < MIN) return setError(`Paste the full policy (at least ${MIN.toLocaleString()} characters).`);
-    if (len > MAX) return setError(`That's longer than ${MAX.toLocaleString()} characters.`);
-    setLoading(true);
-    try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
-      if (!data.is_privacy_policy) throw new Error("That doesn't look like a privacy policy. Paste the full policy text.");
-      setResult(data);
-      requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth" }));
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (result) {
+      const section = document.getElementById("results");
+      section.focus({ preventScroll: true });
+      section.scrollIntoView();
     }
-  }
+  }, [result]);
 
   function reset() {
     setResult(null);
-    setText("");
-    document.getElementById("analyze")?.scrollIntoView({ behavior: "smooth" });
+    setRevision((n) => n + 1);
+    requestAnimationFrame(() => {
+      document.getElementById("source-" + mode)?.focus({ preventScroll: true });
+      document.getElementById("analyze")?.scrollIntoView();
+    });
   }
 
   return (
@@ -134,7 +115,7 @@ export default function Home() {
         {menuOpen && (
           <nav className="menu" id="site-menu" onClick={() => setMenuOpen(false)}>
             <a href="#analyze">Analyze a policy</a>
-            <a href="#sample">Sample result</a>
+            {result ? <a href="#results">Your analysis</a> : <a href="#sample">Sample result</a>}
             <a href="#how">How it works</a>
             <a href="https://github.com/ibynazer-ctrl" target="_blank" rel="noreferrer">GitHub</a>
           </nav>
@@ -147,46 +128,16 @@ export default function Home() {
               Article 17 reads privacy policies so you don&apos;t have to. What&apos;s collected, who gets it,
               what you can do about it, and the clauses worth worrying about.
             </p>
-            <a href="#analyze" className="caps">Scroll to explore ↓</a>
+            <a href="#analyze" className="caps">Analyze a policy ↓</a>
           </div>
         </div>
       </section>
 
-      {/* ANALYZE */}
-      <section id="analyze" className="wrap section reveal">
-        <p className="kicker">01 · Analyze</p>
-        <label htmlFor="policy" className="label-big">Paste a privacy policy</label>
-        <textarea
-          id="policy"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Paste the full policy text here…"
-          maxLength={MAX + 1000}
-        />
-        <div className="row">
-          <span className="note">
-            {len.toLocaleString()} / {MAX.toLocaleString()} characters
-            {tooShort ? ` · needs at least ${MIN}` : ""}
-          </span>
-          <button className="btn" onClick={analyze} disabled={loading || len === 0}>
-            {loading ? "Analyzing…" : "Analyze policy"}
-          </button>
-        </div>
-        <p className="note" style={{ marginTop: 12 }}>
-          We don&apos;t store what you paste. It&apos;s sent to Google&apos;s Gemini AI to be analyzed, so
-          don&apos;t paste confidential documents.
-        </p>
-        {loading && (
-          <div className="loading" role="status">
-            <div className="bar" /> Reading the policy. Long ones can take up to a minute.
-          </div>
-        )}
-        {error && <div className="error" role="alert">{error}</div>}
-      </section>
+      <Analyzer key={revision} mode={mode} setMode={setMode} onResult={setResult} />
 
       {/* RESULTS */}
       {result && (
-        <section id="results" className="wrap section">
+        <section id="results" tabIndex={-1} aria-label="Policy analysis" className="wrap section">
           <div className="result-head">
             <h2>{result.company || "Your policy"}, decoded</h2>
             <button className="btn btn-ghost" onClick={reset}>Analyze another</button>
@@ -245,8 +196,8 @@ export default function Home() {
         <p className="kicker">03 · How it works</p>
         <div className="steps">
           <div>
-            <h3>Paste</h3>
-            <p>Copy any company&apos;s privacy policy into the box above.</p>
+            <h3>Add</h3>
+            <p>Enter a public link, choose a PDF or paste the privacy policy text.</p>
           </div>
           <div>
             <h3>Read</h3>

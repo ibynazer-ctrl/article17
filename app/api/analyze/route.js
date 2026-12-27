@@ -1,3 +1,4 @@
+import { makeLimiter } from "../../../lib/limit.js";
 import { NextResponse } from "next/server";
 import { analyzePolicy, validate, UserFacingError } from "../../../lib/analyze.js";
 
@@ -7,24 +8,15 @@ export const maxDuration = 60; // seconds; long policies plus retries can take a
 // Simple per-visitor limit so one person can't run up the API bill.
 // (Resets when the server restarts; good enough for a free beta.)
 const LIMIT = Number(process.env.DAILY_LIMIT_PER_IP || 10);
-const hits = new Map();
-function allow(ip) {
-  const day = new Date().toISOString().slice(0, 10);
-  const key = `${day}:${ip}`;
-  const n = (hits.get(key) || 0) + 1;
-  hits.set(key, n);
-  if (hits.size > 5000) hits.clear();
-  return n <= LIMIT;
-}
+const allow = makeLimiter(LIMIT);
 
 export async function POST(req) {
   try {
-    const ip = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
-    if (!allow(ip)) {
+    const body = await req.json().catch(() => ({}));
+    const text = validate(body?.text);
+    if (!allow(req)) {
       throw new UserFacingError(`You've reached today's limit of ${LIMIT} analyses. Come back tomorrow.`, 429);
     }
-    const body = await req.json().catch(() => ({}));
-    const text = validate(body.text);
     const result = await analyzePolicy(text, { apiKey: process.env.GEMINI_API_KEY });
     return NextResponse.json(result);
   } catch (e) {
