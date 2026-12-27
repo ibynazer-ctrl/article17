@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { analyzePolicy, validate, UserFacingError } from "../../../lib/analyze.js";
 
 export const runtime = "nodejs";
-export const maxDuration = 60; // seconds; long policies plus retries can take a while
+export const maxDuration = 180; // Long analyses reserve up to 165s including fallback.
 
 // Simple per-visitor limit so one person can't run up the API bill.
 // (Resets when the server restarts; good enough for a free beta.)

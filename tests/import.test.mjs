@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { gzipSync, brotliCompressSync } from "node:zlib";
-import { policyUrl, UserFacingError } from "../lib/policy.js";
+import { MAX_CHARS, policyUrl, UserFacingError } from "../lib/policy.js";
 import { publicLookup, publicAddress, importPolicy, pageText } from "../lib/import-url.js";
 import { POST } from "../app/api/import/route.js";
 
@@ -85,7 +85,10 @@ test("plain text, compressed HTML and direct PDF links are handled by type", asy
 test("incomplete or oversized pages fail without truncating or sending a partial policy", async () => {
   const run = (body, headers) => importPolicy("example.com", { request: () => response(body, headers) });
   await assert.rejects(run("Loading…"), /enough text/);
-  await assert.rejects(run("a".repeat(100001)), /100,000/);
+  const full = "a".repeat(MAX_CHARS - 8) + "Appendix";
+  assert.equal((await run("<main><p>" + full + "</p></main>")).text, full);
+  assert.equal((await run(full, { "content-type": "text/plain" })).text, full);
+  await assert.rejects(run(full + "!"), { status: 413, message: /500,000/ });
   await assert.rejects(run("", { "content-length": "5000000" }), /too large/);
   const big = Buffer.alloc(4 * 1024 * 1024 + 1);
   await assert.rejects(run(big), /too large/);

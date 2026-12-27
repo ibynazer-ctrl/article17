@@ -43,3 +43,12 @@ test("the PDF reader rejects invalid files and unsupported lengths", async () =>
   await assert.rejects(read(pdf([""])), /readable/);
   await assert.rejects(read(pdf(Array(101).fill("page"))), /100 pages/);
 });
+
+test("a 40-page PDF over 100,000 characters preserves every page and the last clause", async () => {
+  const paragraph = "We collect usage records for account analytics. You may opt out.\n".repeat(44);
+  const pages = Array.from({ length: 40 }, (_, i) => `Policy page ${i + 1}\n${paragraph}End of page ${i + 1}`);
+  const actual = await read(pdf(pages));
+  assert.equal(actual.pages, 40);
+  assert.ok(actual.text.length > 100_000);
+  assert.equal(actual.text.replace(/\s+/g, " "), pages.join(" ").replace(/\s+/g, " "));
+});

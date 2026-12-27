@@ -8,7 +8,9 @@ A [N4ZER](https://github.com/ibynazer-ctrl) product, built by Ibrahim Nazer. The
 
 - **Policy URL** accepts public HTTP and HTTPS links. The server reads HTML, plain text and PDF links up to 4 MiB. It follows up to four redirects, verifies public addresses on each connection and times out after 12 seconds. If a site requires sign-in or JavaScript to display its policy, paste the text instead.
 - **PDF file** accepts a searchable PDF up to 10 MiB and 100 pages. Click to choose a file or drop one onto the PDF panel. A local PDF.js worker extracts the text in the browser. Unlock protected documents or run OCR on scans before importing.
-- **Paste text** accepts the full policy. All three sources use the same 500 to 100,000 character limit. Switching tabs keeps drafts in memory. “Analyze another” clears them.
+- **Paste text** accepts the full policy. All three sources accept 500 to 500,000 characters. Switching tabs keeps drafts in memory. “Analyze another” clears them.
+
+The analyzer sends the entire policy in one request so it can connect clauses across pages. It never cuts off the end to fit the limit. Policies of 50,000 characters or more get up to 165 seconds of analysis time, including the backup model. Shorter policies retain the 52-second budget. Importing a link or reading a PDF happens before this timer starts.
 
 ## Stack
 

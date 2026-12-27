@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MAX_CHARS, MIN_CHARS, policyUrl, UserFacingError } from "../lib/policy.js";
+import {
+  MAX_CHARS_LABEL, MIN_CHARS, LONG_POLICY_CHARS, analysisTiming, checkPolicyLength, policyUrl, UserFacingError,
+} from "../lib/policy.js";
 import { readPdf } from "../lib/pdf.js";
 
 const SOURCES = [
@@ -109,6 +111,7 @@ export default function Analyzer({ mode, setMode, onResult }) {
   const [pdf, setPdf] = useState(null);
   const [error, setError] = useState("");
   const [stage, setStage] = useState("");
+  const [longPolicy, setLongPolicy] = useState(false);
   const active = useRef(null);
   const urlInput = useRef(null);
   const reading = stage === "Reading PDF…";
@@ -164,17 +167,21 @@ export default function Analyzer({ mode, setMode, onResult }) {
     clearResponse();
     const controller = new AbortController();
     active.current = controller;
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(85_000)]);
     try {
       let policy = mode === "pdf" ? pdf.text : text.trim();
       if (mode === "url") {
         const link = policyUrl(url);
         setStage("Reading link…");
-        policy = await post("/api/import", { url: link.href }, signal);
+        const importSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]);
+        policy = await post("/api/import", { url: link.href }, importSignal);
       }
       if (!policy || policy.length < MIN_CHARS) throw new UserFacingError("Include at least 500 characters of the policy.");
-      if (policy.length > MAX_CHARS) throw new UserFacingError("The policy exceeds 100,000 characters. Paste a shorter policy.");
+      checkPolicyLength(policy.length);
+      setLongPolicy(policy.length >= LONG_POLICY_CHARS);
       setStage("Analyzing…");
+      // Give the server its full analysis window even after a slow import or PDF read.
+      const timeout = analysisTiming(policy.length).deadlineMs + 20_000;
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]);
       const data = await post("/api/analyze", { text: policy }, signal);
       if (!data.is_privacy_policy) throw new UserFacingError("That doesn’t look like a privacy policy. Try the full policy text.");
       onResult(data);
@@ -184,6 +191,12 @@ export default function Analyzer({ mode, setMode, onResult }) {
     } finally {
       if (!controller.signal.aborted) setStage("");
     }
+  }
+
+  let progress = reading ? "Reading on this device…" : "Finding the policy…";
+  if (stage === "Analyzing…") {
+    const scope = mode === "pdf" && pdf.pages > 1 ? `all ${pdf.pages} pages` : "the full policy";
+    progress = longPolicy ? `Reviewing ${scope}. This can take up to 3 minutes.` : "This can take up to a minute.";
   }
 
   return (
@@ -217,12 +230,12 @@ export default function Analyzer({ mode, setMode, onResult }) {
           {error && <div className="error" role="alert">{error}</div>}
           <div className="source-actions">
             {stage ? <div className="loading" role="status"><div className="bar" />
-              {reading ? "Reading on this device…" : stage === "Analyzing…" ? "This can take up to a minute." : "Finding the policy…"}
+              {progress}
             </div> : (
               <span className="note" role="status">
                 {mode === "url" && "Paste a link to a public privacy policy."}
                 {mode === "pdf" && (pdf ? <span className="file-ready"><Icon name="check" />Ready · {pdf.text.length.toLocaleString()} characters</span> : "Your PDF stays on this device.")}
-                {mode === "text" && `${length.toLocaleString()} / 100,000 characters${length < MIN_CHARS ? " · 500 minimum" : ""}`}
+                {mode === "text" && `${length.toLocaleString()} / ${MAX_CHARS_LABEL} characters${length < MIN_CHARS ? " · 500 minimum" : ""}`}
               </span>
             )}
             <button className="btn submit" type="submit" disabled={Boolean(stage) || !ready}>

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { MAX_CHARS, LONG_POLICY_CHARS, analysisTiming } from "../lib/policy.js";
 import { analyzePolicy, normalize, validate, UserFacingError } from "../lib/analyze.js";
 
 const POLICY = "We collect your email address and usage data. ".repeat(20);
@@ -27,7 +28,11 @@ const reply = (obj, status = 200) => ({
 test("validate rejects empty, short and huge input", () => {
   assert.throws(() => validate(""), UserFacingError);
   assert.throws(() => validate("short"), /too short/);
-  assert.throws(() => validate("x".repeat(100_001)), /longer than/);
+  for (const length of [100_000, 100_001, 200_000, 500_000]) {
+    const full = "x".repeat(length - 4) + " END";
+    assert.equal(validate(full), full);
+  }
+  assert.throws(() => validate("x".repeat(MAX_CHARS + 1)), { status: 413, message: /500,000/ });
   assert.equal(validate("  " + POLICY + "  "), POLICY.trim());
 });
 
@@ -101,4 +106,54 @@ test("retries stop when they would eat into the backup model's time", async () =
   assert.equal(r.company, "Duolingo");
   assert.ok(urls.length < 5, "should skip some retries to leave time for the backup");
   assert.match(urls.at(-1), /gemini-flash-lite-latest/);
+});
+
+test("one long analysis keeps the entire policy, including the last appendix", async () => {
+  const full = "WHOOP Privacy Policy\n" + POLICY.repeat(180) + "Last page: you may object to sharing.";
+  let calls = 0;
+  const r = await analyzePolicy(validate(full), {
+    apiKey: "k",
+    fetchImpl: async (_, opts) => {
+      calls++;
+      assert.equal(JSON.parse(opts.body).contents[0].parts[0].text, full);
+      return reply(GOOD);
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(r.summary, GOOD.summary);
+});
+
+test("a slow long policy can fall back after the old one-minute deadline", async () => {
+  const full = POLICY.repeat(180);
+  const timing = analysisTiming(full.length);
+  assert.equal(analysisTiming(LONG_POLICY_CHARS - 1).deadlineMs, 52_000);
+  assert.equal(analysisTiming(LONG_POLICY_CHARS).deadlineMs, timing.deadlineMs);
+  assert.ok(timing.primaryTimeoutMs > 60_000);
+  assert.ok(timing.deadlineMs < 180_000);
+  assert.ok(timing.deadlineMs - timing.primaryTimeoutMs >= timing.backupReserveMs);
+  let elapsed = 0;
+  const calls = [];
+  const result = await analyzePolicy(full, {
+    apiKey: "k",
+    now: () => elapsed,
+    wait: async ms => { elapsed += ms; },
+    fetchImpl: async (url, opts) => {
+      calls.push(url);
+      assert.equal(JSON.parse(opts.body).contents[0].parts[0].text, full);
+      if (url.includes("lite")) return reply(GOOD);
+      elapsed += timing.primaryTimeoutMs;
+      return reply({}, 503);
+    },
+  });
+  assert.equal(result.summary, GOOD.summary);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /lite/);
+});
+
+test("a truncated report is never presented as a completed analysis", async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    json: async () => ({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "{}" }] } }] }),
+  });
+  await assert.rejects(analyzePolicy(POLICY.repeat(180), { apiKey: "k", fetchImpl }), /cut off/);
 });
