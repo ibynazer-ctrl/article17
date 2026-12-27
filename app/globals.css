@@ -159,7 +159,15 @@ textarea { display: block; width: 100%; height: 190px; min-height: 130px; paddin
 .card h3 { margin: 0 0 10px; font-family: var(--display); font-size: 22px; font-weight: 400; }
 .card p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--muted); }
 .card blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 1px solid var(--line); font-size: 14px; line-height: 1.6; color: #C2CCD5; font-style: italic; }
-.lvl-HIGH { color: var(--high); } .lvl-MEDIUM { color: var(--medium); } .lvl-LOW { color: var(--low); }
+.card .lvl-HIGH { color: var(--high); }
+.card .lvl-MEDIUM { color: var(--medium); }
+.card .lvl-LOW { color: var(--low); }
+/* Reports can have any number of flags. Fill partial rows without empty cells. */
+@media (min-width: 761px) {
+  #results .cards { display: flex; flex-wrap: wrap; }
+  #results .card { flex: 1 1 calc((100% - 2px) / 3); min-width: 0; }
+  #results .card :is(p, blockquote) { max-width: 78ch; }
+}
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; margin-top: 64px; }
 .block h3 { margin: 0 0 14px; font-size: 12px; letter-spacing: 2px; color: var(--accent); font-weight: 400; text-transform: uppercase; }
 .block p { margin: 0; font-size: 16px; line-height: 1.7; color: #C9D3DB; }
