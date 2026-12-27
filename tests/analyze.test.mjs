@@ -67,3 +67,38 @@ test("busy primary retries, then falls back to the backup model", async () => {
 test("missing API key gives a clear error", async () => {
   await assert.rejects(analyzePolicy(POLICY, { apiKey: "" }), /missing API key/);
 });
+
+test("a primary call that hangs times out and falls back to the backup model", async () => {
+  const urls = [];
+  const fetchImpl = (url, opts) => {
+    urls.push(url);
+    if (url.includes("lite")) return Promise.resolve(reply(GOOD));
+    // Never answers until aborted, like a stuck Gemini request.
+    return new Promise((_, reject) => opts.signal.addEventListener("abort", () => reject(new Error("aborted"))));
+  };
+  const r = await analyzePolicy(POLICY, {
+    apiKey: "k",
+    fetchImpl,
+    wait: async () => {},
+    primaryTimeoutMs: 30,
+    backupReserveMs: 0,
+    deadlineMs: 60_000,
+  });
+  assert.equal(r.company, "Duolingo");
+  assert.equal(urls.length, 2); // no pointless retries of the stuck model
+  assert.match(urls.at(-1), /gemini-flash-lite-latest/);
+});
+
+test("retries stop when they would eat into the backup model's time", async () => {
+  let t = 0;
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    t += 15_000; // each busy answer takes 15s
+    return url.includes("lite") ? reply(GOOD) : reply({}, 503);
+  };
+  const r = await analyzePolicy(POLICY, { apiKey: "k", fetchImpl, wait: async (ms) => { t += ms; }, now: () => t });
+  assert.equal(r.company, "Duolingo");
+  assert.ok(urls.length < 5, "should skip some retries to leave time for the backup");
+  assert.match(urls.at(-1), /gemini-flash-lite-latest/);
+});
