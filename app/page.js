@@ -12,15 +12,6 @@ const SAMPLE = [
 
 const LEVEL_LABEL = { HIGH: "High risk", MEDIUM: "Medium risk", LOW: "Low risk" };
 
-function MadeBy({ height = 13 }) {
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      <span className="caps" style={{ color: "var(--faint)", fontSize: 10 }}>by</span>
-      <img src="/n4zer-wordmark.png" alt="N4ZER" style={{ height, width: "auto", display: "block" }} />
-    </span>
-  );
-}
-
 function FlagCard({ f, quote = true }) {
   return (
     <div className="card reveal">
@@ -100,7 +91,6 @@ export default function Home() {
         <header className="topbar">
           <a href="#top" style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <span className="logo">Article 17</span>
-            <MadeBy />
           </a>
           <button
             className="menu-btn"
@@ -212,7 +202,6 @@ export default function Home() {
 
       <footer>
         <span className="caps" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <img src="/n4zer-wordmark.png" alt="N4ZER" style={{ height: 18, width: "auto" }} />
           <span>Article 17 · Automated analysis, not legal advice</span>
         </span>
         <span className="caps">Built by Ibrahim Nazer</span>

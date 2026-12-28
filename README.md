@@ -2,7 +2,7 @@
 
 **Privacy policies in plain English.** Enter a public URL, choose a PDF or paste the policy text. Article 17 shows what it collects, who it's shared with, your rights, GDPR & CCPA notes, and every red flag, rated High / Medium / Low with the exact clause quoted.
 
-A [N4ZER](https://github.com/ibynazer-ctrl) product, built by Ibrahim Nazer. The successor to the [Privacy Policy Analyzer](https://github.com/ibynazer-ctrl/privacy-policy-analyzer) (Streamlit), rebuilt as a full website with its own design.
+Built by Ibrahim Nazer. The successor to the [Privacy Policy Analyzer](https://github.com/ibynazer-ctrl/privacy-policy-analyzer) (Streamlit), rebuilt as a full website with its own design.
 
 ## Ways to analyze a policy
 
