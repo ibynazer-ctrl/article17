@@ -1,8 +1,10 @@
 # Article 17
 
-**Privacy policies in plain English.** Enter a public URL, choose a PDF or paste the policy text. Article 17 shows what it collects, who it's shared with, your rights, GDPR & CCPA notes, and every red flag, rated High / Medium / Low with the exact clause quoted.
+A web app that explains privacy policies in plain English. Enter a public URL, choose a PDF, or paste the text. Article 17 shows what data is collected, who it is shared with, what rights you have, how the policy relates to GDPR and CCPA, and which clauses raise red flags, rated High, Medium or Low.
 
-Built by Ibrahim Nazer. The successor to the [Privacy Policy Analyzer](https://github.com/ibynazer-ctrl/privacy-policy-analyzer) (Streamlit), rebuilt as a full website with its own design.
+**Live site:** https://article17.vercel.app
+
+Article 17 replaces my earlier [Privacy Policy Analyzer](https://github.com/ibynazer-ctrl/privacy-policy-analyzer), which was built with Streamlit.
 
 ## Ways to analyze a policy
 
@@ -14,7 +16,7 @@ The analyzer sends the entire policy in one request so it can connect clauses ac
 
 ## Stack
 
-- **Next.js** (App Router) front end with a custom "cinematic" design and CSS scroll animations
+- **Next.js** (App Router) front end with CSS scroll animations
 - **Gemini API** for the analysis, using structured JSON output so each red flag renders as its own card
 - Retries after 2, 4 and 8 seconds when Gemini is busy, then tries the alternate model if needed
 - Self-hosted fonts (no third-party requests from visitors' browsers)
@@ -45,5 +47,9 @@ npm run dev                  # open http://localhost:3000
 ## Privacy
 
 The app fetches public URLs on the server. Local PDF files and their names stay on the device. The app sends policy text to Google's Gemini API for analysis and has no database of submissions. Avoid links containing private tokens and confidential documents.
+
+## Author
+
+Ibrahim Nazer, Indiana University Bloomington
 
 *Automated analysis, not legal advice.*
